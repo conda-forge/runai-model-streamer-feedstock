@@ -11,7 +11,7 @@ source:
   - url: https://github.com/run-ai/runai-model-streamer/archive/refs/tags/${{ version }}.tar.gz
     sha256: 4af30f607aaf664319aec2097c678c3e49dda7952f4f8c7900106e78f2901876
     patches:
-      - 0001-Build-core-libstreamer-with-conda-toolchain.patch
+      - 0001-build-core-libstreamer-against-conda-deps.patch
       - 0003-freeres-noop-with-dynamic-libstdcxx.patch
       - 0004-use-conda-forge-liburing-and-libaio.patch
       - 0005-drop-libaio-version-node.patch
