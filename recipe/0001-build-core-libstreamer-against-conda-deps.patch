@@ -1,0 +1,109 @@
+diff --git a/cpp/.bazelrc b/cpp/.bazelrc
+index 6851043..3c609da 100644
+--- a/cpp/.bazelrc
++++ b/cpp/.bazelrc
+@@ -26,13 +26,11 @@ common --experimental_downloader_config=bazel_downloader.cfg
+ # Keep architecture-specific output paths used by Python packaging.
+ # Select the config matching the native devcontainer architecture.
+ build:aarch64 --platform_suffix=aarch64
+-build:aarch64 --platforms=@toolchain//:aarch64
+ # Target architecture needs CRC and crypto extensions
+ # This is a dependency of the ARM64 build targets in the google-cloud-cpp library.
+ build:aarch64 --copt="-march=armv8-a+crc+crypto"
+ 
+ build:x86_64 --platform_suffix=x86_64
+-build:x86_64 --platforms=@toolchain//:x86_64
+ 
+ # ThreadSanitizer. Combine with an architecture config:
+ #
+diff --git a/cpp/MODULE.bazel b/cpp/MODULE.bazel
+index bc4d133..e34c0ad 100644
+--- a/cpp/MODULE.bazel
++++ b/cpp/MODULE.bazel
+@@ -1,9 +1,8 @@
+ # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ # SPDX-License-Identifier: Apache-2.0
+ 
+-"""The application build. The GCS SDK is not built here: the devcontainer prebuilds it
+-(.devcontainer/gcs) and google_cloud_cpp below is that prebuilt copy, checked against
+-this checkout's SDK build inputs."""
++"""The application build. This recipe builds only the core libstreamer.so, not the
++object-storage backends, which ship as separate Python wheels."""
+ 
+ module(name = "runai_model_streamer")
+ 
+@@ -12,61 +11,29 @@ bazel_dep(name = "platforms", version = "1.1.0")
+ bazel_dep(name = "bazel_skylib", version = "1.9.0")
+ bazel_dep(name = "googletest", version = "1.16.0", dev_dependency = True, repo_name = "com_google_googletest")
+ 
+-# The I/O engines' libraries, built from source by Bazel and linked statically into libstreamer.so
+-# (third_party/BUILD has the targets, and the system-library alternative for packagers).
+-# attribution: shipped module=py/runai_model_streamer,cpp
+-bazel_dep(name = "liburing", version = "2.14.bcr.2")
+-# attribution: shipped module=py/runai_model_streamer,cpp
+-bazel_dep(name = "libaio", version = "0.3.113.bcr.1")
++# The native GCC toolchain is Bazel's auto-detected host toolchain: conda-forge
++# provides the compiler through CC/CXX, unlike the devcontainer's /usr/bin/gcc.
+ 
+-# liburing's registry build runs its configure with --use-libc, as the devcontainer build did; the
+-# patch keeps the stack protector that build had (see the patch).
+-single_version_override(
+-    module_name = "liburing",
+-    patch_strip = 1,
+-    patches = ["//third_party:liburing_stack_protector.patch"],
+-)
+-
+-# libaio's registry source URL (releases.pagure.org) is gone; bazel_downloader.cfg fetches the same
+-# archive, still checked against the registry's sha256, from Debian's mirror.
+-
+-# The SDK's ABI compatibility header and build inputs, shared with the SDK builder.
+-bazel_dep(name = "gcs_sdk_config")
+-local_path_override(module_name = "gcs_sdk_config", path = "../.devcontainer/gcs/config")
+-
+-# The native GCC toolchain, configured from the host (devcontainer).
+-cc_autoconf_toolchain = use_repo_rule("//toolchain:configure.bzl", "cc_autoconf_toolchain")
+-
+-cc_autoconf_toolchain(name = "toolchain")
+-
+-register_toolchains("@toolchain//:all")
+-
+-# Starlark regression tests for prebuilt SDK validation.
+-register_toolchains("@bazel_skylib//toolchains/unittest:bash_toolchain")
+-
+-# Libraries the devcontainer installs.
++# Libraries the devcontainer installs. Here they come from the conda-forge host
++# environment instead (see build.sh). The object-storage SDK repositories are
++# dropped: the s3/gcs/azure backends ship as separate Python wheels that dlopen
++# their own .so files.
+ new_local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
+ 
+ new_local_repository(
+     name = "cuda",
+     build_file = "//third_party:cuda.BUILD",
+-    path = "/usr/local/cuda",
++    path = ".bazel-deps/cuda",
+ )
+ 
+ new_local_repository(
+-    name = "aws",
+-    build_file = "//third_party:aws.BUILD",
+-    path = "/opt",
++    name = "uring",
++    build_file = "//third_party:uring.BUILD",
++    path = ".bazel-deps/uring",
+ )
+ 
+ new_local_repository(
+-    name = "azure",
+-    build_file = "//third_party:azure.BUILD",
+-    path = "/opt",
++    name = "aio",
++    build_file = "//third_party:aio.BUILD",
++    path = ".bazel-deps/aio",
+ )
+-
+-# The devcontainer prebuilds the SDK for its installed architectures.
+-# Application builds only compile our GCS adapter and tests.
+-prebuilt_gcp = use_repo_rule("//third_party:gcp_repo.bzl", "prebuilt_gcp")
+-
+-prebuilt_gcp(name = "google_cloud_cpp")

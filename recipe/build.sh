@@ -4,12 +4,14 @@ set -euxo pipefail
 # The upstream build (see cpp/Makefile) is tailored to a devcontainer that ships a
 # custom Bazel crosstool (expecting /usr/bin/<arch>-linux-gnu-gcc), pre-built
 # AWS/Azure/GCP SDKs under /opt, and vendored liburing/libaio/CUDA headers. The
-# 0001-... patch strips the custom toolchain registration and the object-storage
-# repositories from cpp/WORKSPACE because the core libstreamer.so -- the only
-# artifact bundled by this wheel -- does not build them: the s3/gcs/azure
-# backends are separate .so files, shipped in their own wheels, that are
-# dlopen'd at runtime. Bazel therefore auto-detects the conda-forge compiler
-# through CC/CXX.
+# 0001-... patch rewrites cpp/MODULE.bazel and cpp/.bazelrc: it drops the custom
+# toolchain (so Bazel auto-detects the conda-forge compiler through CC/CXX) and
+# the object-storage SDK repositories (the s3/gcs/azure backends are separate
+# .so files, shipped in their own wheels, that are dlopen'd at runtime).
+
+# conda-forge's Bazel package links its helpers (process-wrapper) against libs in
+# the build prefix without a relocatable RPATH.
+export LD_LIBRARY_PATH="${BUILD_PREFIX}/lib:${PREFIX}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 
 export PACKAGE_VERSION="${PKG_VERSION}"
 
@@ -21,8 +23,8 @@ rm -f .bazelversion
 
 # Upstream takes the liburing, libaio and CUDA driver headers from the
 # devcontainer image. Expose the conda host environment at the repository paths
-# the patched WORKSPACE points at instead; the third_party BUILD files then work
-# unmodified.
+# the patched MODULE.bazel points at instead; the third_party BUILD files then
+# work unmodified.
 cuda_include_dir="$(dirname "$(find "${PREFIX}/targets" -maxdepth 3 -name cuda.h -print -quit)")"
 
 mkdir -p .bazel-deps/cuda .bazel-deps/uring .bazel-deps/aio
