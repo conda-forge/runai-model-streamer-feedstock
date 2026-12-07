@@ -1,7 +1,7 @@
 schema_version: 1
 
 context:
-  version: "0.18.0"
+  version: "0.18.1"
 
 package:
   name: runai-model-streamer
@@ -9,7 +9,7 @@ package:
 
 source:
   - url: https://github.com/run-ai/runai-model-streamer/archive/refs/tags/${{ version }}.tar.gz
-    sha256: 4af30f607aaf664319aec2097c678c3e49dda7952f4f8c7900106e78f2901876
+    sha256: c5c4f864fccd1b69bcc617297200e23725994ec6ca51de19cae4d1d3257bc9b4
     patches:
       - 0001-build-core-libstreamer-against-conda-deps.patch
       - 0003-freeres-noop-with-dynamic-libstdcxx.patch
